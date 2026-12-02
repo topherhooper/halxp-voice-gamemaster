@@ -12,6 +12,7 @@ write a class with the five members of `ClaudeCli` below and name it in ENGINES.
 import asyncio
 import json
 import os
+import shutil
 from pathlib import Path
 from typing import AsyncIterator
 
@@ -36,7 +37,7 @@ class ClaudeCli:
         BRAIN_CWD.mkdir(parents=True, exist_ok=True)
         prompt_file = BRAIN_CWD / "system_prompt.md"
         prompt_file.write_text(system_prompt, encoding="utf-8")
-        exe = "claude.cmd" if os.name == "nt" else "claude"
+        exe = shutil.which("claude") or ("claude.cmd" if os.name == "nt" else "claude")          # the npm install is claude.cmd on Windows, the native installer claude.exe
         self.proc = await asyncio.create_subprocess_exec(
             exe, "-p", "--model", self.model,
             "--input-format", "stream-json", "--output-format", "stream-json",
@@ -92,7 +93,7 @@ class ClaudeCli:
         BRAIN_CWD.mkdir(parents=True, exist_ok=True)
         prompt_file = BRAIN_CWD / "ask_prompt.md"
         prompt_file.write_text(system_prompt, encoding="utf-8")
-        exe = "claude.cmd" if os.name == "nt" else "claude"
+        exe = shutil.which("claude") or ("claude.cmd" if os.name == "nt" else "claude")          # the npm install is claude.cmd on Windows, the native installer claude.exe
         proc = await asyncio.create_subprocess_exec(
             exe, "-p", "--model", model, "--output-format", "json", "--system-prompt-file", str(prompt_file),
             "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
