@@ -469,10 +469,10 @@ body.playing #voice.top, body.playing:has(#ask:not([hidden])) #voice.top { botto
 #sound-wake { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 15; box-shadow: 0 8px 26px rgba(0, 0, 0, .6); animation: call 1.6s ease-out infinite; }
 
 #quick { max-width: 640px; }
-#quick-form { display: grid; gap: 12px; }
-#save-game, #quick { width: min(640px, 94vw); max-height: 90vh; border: 1px solid var(--line); border-radius: 14px; background: var(--abyss, #0c161b); color: var(--bone); padding: 18px 20px; }
-#save-game::backdrop, #quick::backdrop { background: rgba(0, 0, 0, .6); }
-#save-game h2, #quick h2 { margin: 0; font: 600 1.3rem/1.2 var(--tale); }
+#quick-form, #game-form { display: grid; gap: 12px; }
+#save-game, #quick, #game-char { width: min(640px, 94vw); max-height: 90vh; border: 1px solid var(--line); border-radius: 14px; background: var(--abyss, #0c161b); color: var(--bone); padding: 18px 20px; }
+#save-game::backdrop, #quick::backdrop, #game-char::backdrop { background: rgba(0, 0, 0, .6); }
+#save-game h2, #quick h2, #game-char h2 { margin: 0; font: 600 1.3rem/1.2 var(--tale); }
 
 /* The token this screen aims at */
 .token.target .face { box-shadow: 0 0 0 3px var(--lamp), 0 0 18px rgba(242, 181, 68, .8); }
@@ -1174,6 +1174,7 @@ body.world-open #topbar #open-world { background: var(--bone); color: #17242a; f
 .adv-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); color: var(--bone); font-size: .9rem; }
 .adv-facts span { white-space: nowrap; }
 .adv-facts span.mood { color: var(--fog); }
+.adv-facts span.adv-game { color: var(--ember, var(--bone)); font-weight: 600; }
 .camp-cast { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 7px; padding-top: 8px; border-top: 1px solid var(--line); }
 .camp-who { display: flex; align-items: center; gap: 7px; }
 .camp-who img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1.5px var(--line); }

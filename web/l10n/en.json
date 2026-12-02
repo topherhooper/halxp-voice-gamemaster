@@ -1203,5 +1203,12 @@
  "voices.err_other": "Not saved (error {code}).",
  "voices.not_here": "In this demo the voices are recorded in advance. On your own table, you listen to them and choose them here.",
  "voices.describe": "Description of the voice {name}",
- "voices.platform_said": "Original description: {words}"
+ "voices.platform_said": "Original description: {words}",
+ "games.open": "Character for another game",
+ "games.intro": "A ready-to-play character for the adventures of another game this table knows.",
+ "games.game": "Game",
+ "games.character": "Character",
+ "games.failed": "This character could not be created.",
+ "games.this_table": "the fifth edition",
+ "games.wrong_sheets": "{names}: sheet made for another game than this adventure ({game})."
 }

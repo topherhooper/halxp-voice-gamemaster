@@ -1419,7 +1419,8 @@ function renderSeat() {
       if (box.checked) device.watch = false;
       device.save(); renderWho(); renderSeat(); adventureCards(); if (state.carte) board.tokens();
     };
-    const what = [[rn(c.classe), c.sous_classe && `(${rn(c.sous_classe)})`, c.niveau && t("sheet.level_label", {level: c.niveau})].filter(Boolean).join(" "), rn(c.espece)].filter(Boolean).join(", ");
+    const what = c.jeu ? [c.classe, gameVariant(c), c.espece].filter(Boolean).join(", ")
+      : [[rn(c.classe), c.sous_classe && `(${rn(c.sous_classe)})`, c.niveau && t("sheet.level_label", {level: c.niveau})].filter(Boolean).join(" "), rn(c.espece)].filter(Boolean).join(", ");
     const face = el("img", { className: "seat-face", alt: "", src: ART + (c.portrait || "tok_inconnu.jpg") });
     const here_now = el("button", { type: "button", className: "seat-take", textContent: t("sheet.play_here"), title: t("sheet.take_over", {name: c.nom}) });
     here_now.onclick = e => {          // a seat left on a phone that went to sleep, or on a tab closed badly: this screen takes it over
@@ -2374,6 +2375,7 @@ const spellEffect = x => L10N.rspell(x.nom)?.effect || rn(x.effet || grimoire.fi
 /* Spells still to choose: what the class gives at this level (prepared spells, cantrips) against what the sheet lists. Spells that
    come from a feat or a species are counted too, so the number may run one or two short: the sheet's form has the last word. */
 function spellsOwed(c) {
+  if (c.jeu) return null;          // another game's sheet owes nothing to the fifth edition's classes
   const cls = options.classes?.find(x => fold(x.nom) === fold(c.classe || "")), row = cls && classLevels[cls.nom]?.[c.niveau || 1];
   if (!row) return null;
   const res = resMap(row.ressources), top = Math.max(0, ...Object.keys(row.emplacements || {}).map(Number)), known = (c.sorts_connus || []).filter(x => !x.toujours);
@@ -2502,7 +2504,7 @@ function renderSheet() {
   card.replaceChildren(
     el("header", {}, (() => { const b = el("button", { type: "button", className: "face-open", title: t("sheet.view_portrait"), ariaLabel: t("sheet.view_big", {name: c.nom}) }, el("img", { src: ART + portraitOf(c.nom), alt: "" }));
       b.onclick = () => tokenCard(c.nom); return b; })(),
-      el("div", {}, el("h1", { textContent: rn(c.nom) }), el("small", { textContent: [rn(c.classe), rn(c.espece), c.niveau && t("sheet.level_label", {level: c.niveau})].filter(Boolean).join(", ") })),
+      el("div", {}, el("h1", { textContent: rn(c.nom) }), el("small", { textContent: [c.jeu ? c.classe : rn(c.classe), c.jeu ? c.espece : rn(c.espece), c.jeu ? gameVariant(c) : c.niveau && t("sheet.level_label", {level: c.niveau})].filter(Boolean).join(", ") })),
       (() => { const b = el("button", { type: "button", className: "path-open", title: t("sheet.progression_title"), ariaLabel: t("sheet.view_progression") }, icon("path"));
         b.onclick = () => openPath(c, null, owed(c) ? () => openLevelUp(c) : null); return b; })()),
     ...(owed(c) ? [el("button", { type: "button", className: "levelup-call", onclick: () => openLevelUp(c) }, icon("path"),
@@ -2526,7 +2528,7 @@ function renderSheet() {
       const die = (options.classes.find(x => fold(x.nom) === fold(c.classe || "")) || {}).de_vie || 8, btn = (text, title, fn) => { const b = el("button", { type: "button", textContent: text, title }); b.onclick = fn; return b; };
       return el("div", { className: "rest-row" },
         btn(t("sheet.short_rest"), t("sheet.short_rest_desc"), () => say(L10N.proto("sheet.short_rest_msg"))),
-        btn(t("sheet.hit_die", {die}), t("sheet.hit_die_desc", {die, bonus: signed(m.CON || 0)}), () => rollFor(c, L10N.proto("sheet.hit_die_roll", {die}), m.CON || 0, die)),
+        ...(c.jeu ? [] : [btn(t("sheet.hit_die", {die}), t("sheet.hit_die_desc", {die, bonus: signed(m.CON || 0)}), () => rollFor(c, L10N.proto("sheet.hit_die_roll", {die}), m.CON || 0, die))]),
         btn(t("sheet.long_rest"), t("sheet.long_rest_desc"), () => say(L10N.proto("sheet.long_rest_msg"))));
     })()] : []),
     el("div", { className: "abils" }, ...ABILITIES.map(([k, label]) => {
@@ -2832,8 +2834,17 @@ async function micHeard(blob) {            // the words of a recording, or "" wh
   const r = await fetch("/api/stt", { method: "POST", body: form });
   return (await r.json()).text || "";
 }
+/* Local change: let go of the microphone once the words are recorded. A speakerphone or headset whose microphone stays open
+   stays in call mode, and Windows then cuts or lowers the voice played through it. The Settings drawer keeps it for its meter. */
+function micClose() {
+  if (mic.down || !$("#settings").hidden) return;
+  mic.raw?.getTracks().forEach(t => t.stop());
+  mic.src?.disconnect();
+  mic.raw = mic.src = mic.stream = null;
+}
 async function micSend() {
   const blob = new Blob(mic.chunks, { type: mic.rec.mimeType });
+  micClose();
   if (blob.size < 2000) { $("#mic-status").textContent = t("voice.too_short"); return; }
   $("#mic-status").textContent = t("voice.transcribing");
   try {
@@ -2863,9 +2874,9 @@ const micSetup = {
     cancelAnimationFrame(this.loop);
     let held = 0;
     const tick = () => {
-      if ($("#settings").hidden) return;
+      if ($("#settings").hidden) { micClose(); return; }
       const now = micLevel();
-      held = Math.max(now, held * 0.94);
+      held =Math.max(now, held * 0.94);
       $("#mic-meter i").style.width = Math.round(Math.min(1, held * 1.4) * 100) + "%";
       $("#mic-meter").className = held < MIC_QUIET ? "quiet" : held > 0.92 ? "loud" : "good";
       this.loop = requestAnimationFrame(tick);
@@ -3359,13 +3370,15 @@ function adventureCards() {
     const b = el("button", { type: "button", className: "adv-card" + (on ? " on" : ""), role: "radio", disabled: o.disabled || sel.disabled && !on },
       ...(f.image ? [Object.assign(el("img", { src: ART + f.image, alt: "", loading: "lazy" }), { style: f.cadrage ? `object-position: ${f.cadrage}` : "" })] : []),
       el("span", { className: "adv-text" }, el("b", { textContent: a.title || o.textContent }), ...(f.accroche ? [el("em", { textContent: f.accroche })] : []), ...(f.resume ? [el("small", { textContent: f.resume })] : []),
-        ...(facts.length || f.ambiance ? [el("span", { className: "adv-facts" }, ...facts.map(t => el("span", { textContent: t })), ...(f.ambiance ? [el("span", { className: "mood", textContent: f.ambiance.join(", ") })] : []))] : [])));
+        ...(facts.length || f.ambiance || a.jeu ? [el("span", { className: "adv-facts" }, ...(a.jeu ? [el("span", { className: "adv-game", textContent: a.jeu.nom })] : []), ...facts.map(t => el("span", { textContent: t })), ...(f.ambiance ? [el("span", { className: "mood", textContent: f.ambiance.join(", ") })] : []))] : [])));
     b.dataset.id = o.value; b.setAttribute("aria-checked", String(on));
     b.onclick = () => { sel.value = o.value; adventureCards(); nameCampaign(); };
     return b;
   }));
   // the party sitting at the table, set against what the chosen adventure advises
-  const f = (adventureList.find(x => x.id === sel.value) || {}).fiche || {}, party = characters.filter(c => device.seat.includes(c.id) || device.taken.includes(c.nom));
+  const chosen = adventureList.find(x => x.id === sel.value) || {}, f = chosen.fiche || {}, party = characters.filter(c => device.seat.includes(c.id) || device.taken.includes(c.nom));
+  const strangers = party.filter(c => (c.jeu || "") !== (chosen.jeu?.id || ""));          // a sheet made for another game than the adventure's
+  if (strangers.length) { $("#party-note").classList.add("off"); return void ($("#party-note").textContent = t("games.wrong_sheets", {names: strangers.map(c => c.nom).join(", "), game: chosen.jeu?.nom || t("games.this_table")})); }
   const note = $("#party-note"), levels = party.map(c => +c.niveau || 1), lo = Math.min(...levels), hi = Math.max(...levels);
   note.classList.remove("off");
   if (!party.length || !f.joueurs || !f.niveaux) return void (note.textContent = f.joueurs ? t("campaign.advice_disclaimer") : "");
@@ -3687,7 +3700,7 @@ function openPath(c, pick, climb) {
 /* ---- Level up, by milestones: the GM grants a level to the party, each player takes it on their own screen ----
    Hit points (the average or a roll), what the level brings by itself, then the choices: subclass, ability scores or a feat, new spells.
    The sheet is rewritten through the same form as a hand edit, so every number that follows from the level follows. */
-const owed = c => state.started && Number(state.niveau) > (Number(c.niveau) || 1) && (Number(c.niveau) || 1) < 20;
+const owed = c => !c.jeu && state.started && Number(state.niveau) > (Number(c.niveau) || 1) && (Number(c.niveau) || 1) < 20;
 let lv = null;
 const generalFeat = name => (options.dons || []).some(g => g.groupe === "Don général" && g.noms.some(n => fold(n) === fold(name.trim()) && fold(n) !== "amelioration de caracteristique"));
 function openLevelUp(c) {
@@ -4019,7 +4032,7 @@ function tokenCard(name) {
     const hp = (state.pv || {})[name] || { pv: c.pv_max, max: c.pv_max };
     setTimeout(() => lookAim(name), 0);          // an ally can be aimed at too (a healing spell, a potion given)
     return showCard({ name, img: ART + (c.portrait || t?.img || "tok_inconnu.jpg"),
-      kind: [rn(c.classe), rn(c.sous_classe), rn(c.espece), c.niveau && L10N.t("sheet.level_label", {level: c.niveau}), c.joueur && L10N.t("sheet.played_by_lower", {player: rn(c.joueur)})].filter(Boolean).join(", "),
+      kind: [c.jeu ? c.classe : rn(c.classe), rn(c.sous_classe), c.jeu ? c.espece : rn(c.espece), c.jeu ? gameVariant(c) : c.niveau && L10N.t("sheet.level_label", {level: c.niveau}), c.joueur && L10N.t("sheet.played_by_lower", {player: rn(c.joueur)})].filter(Boolean).join(", "),
       facts: [[L10N.t("card.hp"), `${hp.pv} / ${hp.max}`], [L10N.t("card.armor"), String(c.ca ?? "?")], [L10N.t("card.speed"), L10N.len(c.vitesse ?? 9)], ...(conds ? [[L10N.t("card.states"), conds.split(", ").map(rn).join(", ")]] : [])],
       detail: [rn(c.apparence), c.age, rn(c.taille)].filter(Boolean).join(", ") });
   }
@@ -4460,11 +4473,57 @@ function readSheet() {
   c.inventaire = $$("#items .item:not(.spell)").map(r => ({ ...r.item, qte: Math.max(1, Number($("input", r).value) || 1) }));
   return c;
 }
+/* Other games this table has (data/games/, server/games.py): their ready-made characters are made here; their sheets keep the table's
+   shape, so the screens show and roll them as usual, but the big form of the fifth edition must not rewrite what the game decided. */
+let otherGames = [];
+const gameOf = c => otherGames.find(g => g.id === c?.jeu);
+const gameVariant = c => gameOf(c)?.variantes?.liste?.find(v => String(v.id) === String(c.variante))?.nom || gameOf(c)?.nom || c.jeu;
+async function loadGames() {
+  try { otherGames = await (await fetch("/api/games")).json(); } catch { otherGames = []; }
+  $("#game-open").hidden = !otherGames.some(g => g.modeles.length);
+}
+function openGameChar() {
+  const f = $("#game-form").elements, games = otherGames.filter(g => g.modeles.length);
+  f.jeu.replaceChildren(...games.map(g => el("option", { value: g.id, textContent: g.nom })));
+  $("#game-pick").hidden = games.length < 2;
+  const fill = () => {
+    const g = games.find(x => x.id === f.jeu.value) || games[0], groups = [...new Set(g.modeles.map(m => m.cadre))];
+    const opt = m => el("option", { value: m.id, textContent: m.nom });
+    f.modele.replaceChildren(...(groups.length > 1 ? groups.map(k => el("optgroup", { label: k || g.nom }, ...g.modeles.filter(m => m.cadre === k).map(opt))) : g.modeles.map(opt)));
+    const list = g.variantes?.liste || [];
+    f.variante.replaceChildren(...list.map(v => el("option", { value: v.id, textContent: v.nom })));
+    $("#game-variant").hidden = !list.length;
+    $("#game-variant span").textContent = g.variantes?.nom || "";
+    about();
+  };
+  const about = () => {
+    const g = games.find(x => x.id === f.jeu.value) || games[0], m = g.modeles.find(x => x.id === f.modele.value);
+    $("#game-about").textContent = [m?.resume, g.variantes?.liste?.find(v => String(v.id) === f.variante.value)?.resume].filter(Boolean).join(" ");
+  };
+  f.jeu.onchange = fill; f.modele.onchange = f.variante.onchange = about;
+  f.nom.value = ""; $("#game-note").textContent = "";
+  fill();
+  $("#game-char").showModal();
+}
+async function makeGameChar(e) {
+  if (e.submitter?.value !== "make") return;
+  e.preventDefault();
+  const f = $("#game-form").elements, nom = f.nom.value.trim();
+  if (characters.some(c => fold(c.nom) === fold(nom))) return void ($("#game-note").textContent = t("sheet.name_already_exists", {name: nom}));
+  const r = await fetch(`/api/games/${f.jeu.value}/characters`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ modele: f.modele.value, variante: f.variante.value || null, nom, joueur: f.joueur.value.trim() }) });
+  if (!r.ok) return void ($("#game-note").textContent = t("games.failed"));
+  const made = await r.json();
+  $("#game-char").close();
+  await loadCharacters();
+  const c = characters.find(x => x.id === made.id);
+  if (c) fillSheet(c);
+}
 function renderCharList() {
   $("#chars").replaceChildren(...characters.map(c => {
     const b = el("button", { type: "button", className: current?.id === c.id ? "on" : "" },
       el("img", { src: ART + (c.portrait || "tok_inconnu.jpg"), alt: "" }),
-      el("strong", { textContent: c.nom }), el("small", { textContent: [rn(c.classe), c.niveau && t("sheet.level_label", {level: c.niveau}), c.joueur].filter(Boolean).join(", ") }));
+      el("strong", { textContent: c.nom }), el("small", { textContent: [c.jeu ? c.classe : rn(c.classe), c.jeu ? gameVariant(c) : c.niveau && t("sheet.level_label", {level: c.niveau}), c.joueur].filter(Boolean).join(", ") }));
     b.onclick = () => fillSheet(c);
     return el("li", {}, b);
   }));
@@ -4668,6 +4727,9 @@ async function init() {
   });
   $("#calc-apply").onclick = applyCalc;
   $("#quick-open").onclick = openQuick;
+  $("#game-open").onclick = openGameChar;
+  $("#game-form").onsubmit = makeGameChar;
+  loadGames().then(() => { renderCharList(); renderSeat(); });
   $("#look-close").onclick = () => $("#look").close();
   $("#look").onclick = e => { if (e.target === $("#look")) $("#look").close(); };
   for (const b of $$("#sheet-tabs button")) b.onclick = () => showTab(b.dataset.tab);
@@ -4744,7 +4806,9 @@ async function init() {
   loadCatalog();
   $("#sheet-form").onsubmit = async e => {
     e.preventDefault();
-    const c = readSheet(), id = current?.id || slug(c.nom);
+    let c = readSheet();
+    const id = current?.id || slug(c.nom);
+    if (current?.jeu) c = { ...current, ...Object.fromEntries(["nom", "joueur", "age", "taille", "poids", "apparence", "notes", "histoire"].map(k => [k, c[k]])) };          // the game's numbers and abilities are not this form's to rewrite
     const r = await putSheet(id, c, current?.id === id ? sheetBase.form : undefined);
     if (!r.ok) { $("#sheet-status").textContent = t("sheet.save_failed_check_name"); return; }
     current = await r.json();

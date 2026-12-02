@@ -52,6 +52,7 @@ FAST = {
     "bench/chapters_test.py": [],
     "bench/engine_test.py": ["--no-model"],          # its last part plays two real turns: --no-model skips it
     "bench/foes_ledger_test.py": [],
+    "bench/games_test.py": [],
     "bench/fog_lit_test.py": [],
     "bench/lamp_test.py": [],
     "bench/links_test.py": [],

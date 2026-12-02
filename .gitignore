@@ -60,3 +60,5 @@ data/campaigns/
 data/tables/
 # the text of the books a person owns, for their own table only
 data/livres/
+# other game systems a table added for itself (rules, characters, adventures, maps and pictures from books it owns): never in the public copy
+data/games/

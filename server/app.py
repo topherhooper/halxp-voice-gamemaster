@@ -12,6 +12,7 @@ import shutil
 import secrets
 import socket
 import tempfile
+import unicodedata
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from fastapi import FastAPI, Form, HTTPException, Request, UploadFile, WebSocket
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import names, accounts, backup, balance, content, engines, rules, shove, studio, tables, traps, treasure, tts
+from . import names, accounts, backup, balance, content, engines, games, rules, shove, studio, tables, traps, treasure, tts
 from .brain import Brain, ask as brain_ask
 from .lights import Lights
 from .campaign import Campaigns
@@ -57,6 +58,7 @@ class Table:
         self.busy = asyncio.Lock()
         self.board = Board(DATA, WEB / "art")
         self.board.free = self.free
+        self.game: dict | None = None        # another game than the fifth edition, when the adventure played belongs to one (server/games.py)
         self.world = World(DATA / "monde")           # the region map of a campaign: places, roads, journeys by stages
         self.bestiary = Bestiary(*content.books(DATA / "monstres.json", DATA / "monstres_mm.json", free=self.free))
         self.items = Catalog(*content.books(DATA / "objets_magiques.json", DATA / "objets_magiques_dmg.json", free=self.free))
@@ -149,21 +151,26 @@ class Table:
             self.cast = {n for w, d in self.devices.items() if w in self.clients for n in d.get("seat", [])}
         if self.cast:
             return [s for s in sheets if s.get("nom") in self.cast]
+        if any(s.get("jeu") for s in sheets):          # nobody ticked anything: the sheets made for the game being played, not those of another
+            return [s for s in sheets if games.fits(s, self.game)] or sheets
         return sheets
 
     def system_prompt(self, adventure_id: str) -> str:
+        game = games.of_adventure(adventure_id)          # an adventure of another game is played with that game's rules, creatures and maps only
         parts = [content.gm_rules((ROOT / "prompts" / "gm_system.md").read_text(encoding="utf-8"), self.free)]
+        if game:
+            parts = [games.gm_rules(parts[0], game, self.lang)]
         adv = adventure_path(adventure_id, self.lang)
         if adv.exists():
             parts.append("# AVENTURE (secret du MJ, ne jamais lire tel quel aux joueurs)\n\n" + adv.read_text(encoding="utf-8"))
         if self.campaign:
             parts.append(self.campaigns.prompt_section(self.campaign))
         srd = DATA / "srd" / "monsters.md"
-        if srd.exists():
+        if srd.exists() and not game:
             parts.append(srd.read_text(encoding="utf-8"))
-        if self.bestiary.all:
+        if self.bestiary.all and not game:
             parts.append(self.bestiary.prompt_section())
-        if self.items.all:
+        if self.items.all and not game:
             parts.append(self.items.prompt_section())
         audio = json.loads((DATA / "audio_cues.json").read_text(encoding="utf-8"))
         parts.append("# REPÈRES AUDIO DISPONIBLES\n\n" + "\n".join(
@@ -172,8 +179,9 @@ class Table:
         if casting:
             parts.append(casting)
         chars = self.party()
-        parts.append(balance.prompt_section(chars))
-        parts.append(treasure.prompt_section(chars))
+        if not game:
+            parts.append(balance.prompt_section(chars))
+            parts.append(treasure.prompt_section(chars))
         parts.append(self.board.prompt_section())
         if self.world.data:
             parts.append(self.world.prompt_section())
@@ -195,7 +203,7 @@ class Table:
         else:
             parts.append("# DISTANCES\n\nDis les distances en mètres (une case = 1,5 m), comme les notes de la carte.")
         life = WEB / "lifestyles.json"
-        if life.exists():                     # what each way of living means at the table (the players read the same cards on their sheet)
+        if life.exists() and not game:        # what each way of living means at the table (the players read the same cards on their sheet)
             d = json.loads(life.read_text(encoding="utf-8"))
             parts.append("# TRAINS DE VIE\n\nChaque fiche indique le `train_de_vie` choisi par le joueur. " + d["regle"] + " Fais-le sentir en ville : où le personnage dort, "
                          "qui le reçoit, ce qu'on lui confie, ce qui peut lui arriver la nuit. Au plus un avantage ou un désavantage ponctuel à un test social quand l'apparence compte. "
@@ -221,6 +229,8 @@ class Table:
                 await self.send({"type": "closing", "key": "server.journal_unclosed", "text": "La dernière séance n'avait pas été clôturée : le maître du jeu écrit son journal."}, log=False)
                 await self.campaigns.close(self.campaign, model=cfg.get("archivist", "sonnet"))
         self.world.open(adventure_id, (self.campaign or {}).get("monde"))
+        self.game = games.of_adventure(adventure_id)
+        self.board.play(self.game)
         self.brain = Brain(self.system_prompt(adventure_id), model=cfg.get("model", "opus"), engine=cfg.get("engine"))
         if cfg.get("effort"):
             self.brain.extra = ["--effort", cfg["effort"]]
@@ -275,6 +285,11 @@ class Table:
         self.state["jets"] = keep
         return True
 
+    def table_rules(self, before) -> list[str]:
+        """What the table keeps of the fifth edition's rules by itself after a change of state (concentration, death saving throws):
+        nothing in another game, where the game master applies the rules he was given."""
+        return [] if self.game else rules.on_state(self.state, before, self.turn_no, self.war_casters(), self.lang)
+
     def concentration_spells(self) -> dict:
         """The spells that need Concentration: the spell list's and the sheets' own (read once per game)."""
         if getattr(self, "_conc", None) is None:
@@ -327,7 +342,7 @@ class Table:
                         sheet[k] = int(coins[k])
                 gained += treasure.gold(sheet) - before
                 path.write_text(json.dumps(sheet, ensure_ascii=False, indent=1), encoding="utf-8")
-        if gained >= 1:          # coins passed from one character to another gain nothing; coins spent give no room for more
+        if gained >= 1 and not self.game:          # coins passed from one character to another gain nothing; coins spent give no room for more
             self.given["po"] += gained
             self.notes_due = [n for n in self.notes_due if not n.startswith('(butin')] + [treasure.line(self.party(), self.given)]          # told once, the latest count
 
@@ -342,7 +357,7 @@ class Table:
             lines += self.board.search(str(roll.get("qui") or who or ""), traps.skill_of(roll.get("jet")), roll.get("total", roll.get("resultat")))
             lines += self.trap_sprung(tell=False)
         if lines:
-            lines += rules.on_state(self.state, before, self.turn_no, self.war_casters(), self.lang)
+            lines += self.table_rules(before)
             self.state["carte"] = self.board.public()
         return lines
 
@@ -357,7 +372,7 @@ class Table:
         level = traps.party_level(self.board.pcs)
         lines = [line for ev in events for line in traps.spring(self.state, ev, level, self.lang, self.turn_no)]
         lines += [line for name, metres, pc in falls if (line := traps.fall(self.state, name, metres, pc))]
-        lines += rules.on_state(self.state, before, self.turn_no, self.war_casters(), self.lang)
+        lines += self.table_rules(before)
         self.state["carte"] = self.board.public()
         if tell and lines and self.state.get("started"):
             self.rule_notes += lines
@@ -425,7 +440,7 @@ class Table:
         if not res.get("ok"):
             await ws.send_json({"type": "shove", "nom": name, "refused": res.get("reason"), "size": res.get("size")})
             return
-        lines = res["lines"] + rules.on_state(self.state, before, self.turn_no, self.war_casters(), self.lang)
+        lines = res["lines"] + self.table_rules(before)
         self.note({"type": "shove", "who": name, "target": target, "choice": choice, "how": res.get("how"), "roll": res["roll"]})
         self.seq += 1
         await self.send({"type": "dice", "seq": self.seq, "roll": res["roll"]})
@@ -478,7 +493,7 @@ class Table:
             beast = self.bestiary.find(self.foe_sheets.get(key, ""))
             foes.append((t["nom"], beast["nom"] if beast else None, int(beast["xp"]) if beast else None))
         sheets = self.board.pcs
-        if not foes or not sheets:
+        if not foes or not sheets or self.game:          # another game has no encounter budget here
             self.balance_told = None
             return ""
         now = (tuple(sorted(f[0] for f in foes)), tuple(sorted((str(s.get("id") or s.get("nom")), balance.level(s)) for s in sheets)))
@@ -490,6 +505,9 @@ class Table:
     def look_up(self, names) -> None:
         """The GM asks to read a creature or an item: its text goes out with the next message from the table."""
         for name in names if isinstance(names, list) else []:
+            if self.game:
+                self.notes_due.append(f"{name} : ce jeu n'a pas de fiches à consulter, tout est dans ses règles et dans l'aventure.")
+                continue
             beast, item = self.bestiary.find(str(name)), self.items.find(str(name))
             if beast and beast["nom"] not in self.sheets_given:
                 self.sheets_given.add(beast["nom"])
@@ -546,7 +564,7 @@ class Table:
             sheet["inventaire"] = bag
             path.write_text(json.dumps(sheet, ensure_ascii=False, indent=1), encoding="utf-8")
             changed = True
-        if magic > 0 or plain > 0:          # things used, given away or lost give no room for more
+        if (magic > 0 or plain > 0) and not self.game:          # things used, given away or lost give no room for more
             self.given["magiques"] += max(0, magic)
             self.given["ordinaires"] += max(0, plain)
             self.notes_due = [n for n in self.notes_due if not n.startswith('(butin')] + [treasure.line(self.party(), self.given)]          # told once, the latest count
@@ -673,7 +691,7 @@ class Table:
             return
         async with self.busy:
             self.turn_no += 1
-            ruled = rules.on_roll(self.state, who, roll) + rules.on_cast(self.state, who or "", text, roll, self.concentration_spells())
+            ruled = [] if self.game else rules.on_roll(self.state, who, roll) + rules.on_cast(self.state, who or "", text, roll, self.concentration_spells())
             ruled += self.link_roll(who, roll) + self.trap_roll(who, roll)
             self.rule_notes += ruled
             if self.settle(who, roll) or ruled:                # that player answered, or the request is too old: it goes away
@@ -745,7 +763,7 @@ class Table:
                             named = pion.get("fiche") or balance.TYPES.get(token_key(pion.get("type") or ""))
                             if named:
                                 self.foe_sheets[token_key(pion["nom"])] = str(named)
-                        beast = self.bestiary.find(pion.get("fiche") or "") if isinstance(pion, dict) else None
+                        beast = self.bestiary.find(pion.get("fiche") or "") if isinstance(pion, dict) and not self.game else None
                         if beast and beast["nom"] not in self.sheets_given:
                             self.sheets_given.add(beast["nom"])
                             self.sheets_due.append(beast)
@@ -806,7 +824,7 @@ class Table:
                         ev["patch"]["combat"] = {**was, **{k: v for k, v in fight.items() if v not in (None, [], "")}}
                     before = {"pv": dict(self.state.get("pv") or {}), "combat": dict(was) if isinstance(was, dict) else None}
                     self.state.update(ev["patch"])
-                    self.rule_notes += rules.on_state(self.state, before, self.turn_no, self.war_casters(), self.lang)          # concentration saves, death saves
+                    self.rule_notes += self.table_rules(before)          # concentration saves, death saves
                     if "combat" in ev["patch"] and not self.state.get("combat"):          # the fight is over: the ledger is closed
                         self.foes = {}
                     first = not self.board.place
@@ -839,6 +857,10 @@ class Table:
 def adventure_path(adventure_id: str, lang: str = "fr", suffix: str = ".md") -> Path:
     """An adventure's file in the table's language (data/adventures/<lang>/), else the French one."""
     own = DATA / "adventures" / lang / f"{adventure_id}{suffix}"
+    if not (DATA / "adventures" / f"{adventure_id}.md").exists():          # an adventure of another game (server/games.py)
+        found = games.adventure_file(adventure_id, lang, suffix)
+        if found:
+            return found[1]
     return own if lang != "fr" and own.exists() else DATA / "adventures" / f"{adventure_id}{suffix}"
 
 
@@ -1382,8 +1404,10 @@ async def campaign_erase(campaign_id: str):
 
 def follows(adventure_id: str) -> list[str]:
     """The adventures this one can be the next chapter of ("Suite de : `id`, `id`" in its text)."""
-    path = DATA / "adventures" / f"{adventure_id}.md"
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,80}", adventure_id or "") or not path.exists():
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,80}", adventure_id or ""):
+        return []
+    path = adventure_path(adventure_id)
+    if not path.exists():
         return []
     m = re.search(r"^Suite de : (.+)$", path.read_text(encoding="utf-8"), re.M)
     return re.findall(r"[a-z0-9][a-z0-9-]+", m.group(1)) if m else []
@@ -1402,7 +1426,54 @@ async def adventures():
         except (OSError, ValueError):
             card = {}
         out.append({"id": p.stem, "title": first, "suite_de": follows(p.stem), "fiche": card})
+    for game, stem in games.adventures():          # the adventures of the other games this table has: each card says which game it is
+        if any(a["id"] == stem for a in out):
+            continue
+        lines = adventure_path(stem, table.lang).read_text(encoding="utf-8").splitlines()
+        try:
+            card = json.loads(adventure_path(stem, table.lang, ".fiche.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            card = {}
+        out.append({"id": stem, "title": (lines[0] if lines else stem).lstrip("# ").strip(), "suite_de": follows(stem), "fiche": card,
+                    "jeu": {"id": game["id"], "nom": game["nom"]}})
     return out
+
+
+@app.get("/api/games")
+async def other_games():
+    """The other games this table has (data/games/): their names, their variants (tiers...) and the ready-made characters they offer."""
+    return [games.public(g) for g in games.every()]
+
+
+@app.post("/api/games/{game_id}/characters")
+async def game_character(game_id: str, ask: dict):
+    """A new character for another game, from one of its ready-made characters: {"modele": id, "variante": id, "nom": ..., "joueur": ...}."""
+    game = games.get(game_id)
+    name = " ".join(str(ask.get("nom") or "").split())
+    if not game or not name:
+        raise HTTPException(404 if not game else 400, "jeu inconnu" if not game else "il faut un nom")
+    sheet = games.new_sheet(game, str(ask.get("modele") or ""), ask.get("variante"), name, str(ask.get("joueur") or ""))
+    if not sheet:
+        raise HTTPException(400, "ce personnage n'existe pas dans ce jeu")
+    table.char_dir.mkdir(parents=True, exist_ok=True)
+    base = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()).strip("-")[:30] or "personnage"
+    char_id, n = base, 1
+    while (table.char_dir / f"{char_id}.json").exists():
+        n += 1
+        char_id = f"{base}-{n}"
+    sheet["id"] = char_id
+    (table.char_dir / f"{char_id}.json").write_text(json.dumps(sheet, ensure_ascii=False, indent=1), encoding="utf-8")
+    asyncio.create_task(table.send({"type": "characters"}, log=False))
+    return sheet
+
+
+@app.get("/static/art/jeu/{game_id}/{name}")
+async def game_art(game_id: str, name: str):
+    """A picture of another game (data/games/<game>/art/): its maps, its cards, its portraits."""
+    path = games.art_file(f"jeu/{game_id}/{name}")
+    if not path:
+        raise HTTPException(404)
+    return FileResponse(path)
 
 
 @app.get("/api/portraits")

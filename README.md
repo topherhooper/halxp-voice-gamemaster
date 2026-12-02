@@ -86,6 +86,9 @@ as our own table plays.
 
 ![Settings → Voices: the voice engine, the game master's voice, and the passing characters' voices with their descriptions, one rewritten](docs/screenshots/voices.jpg)
 
+- **Other games** (this fork): the table can also run adventures of another role-playing game you own, with that game's rules,
+  characters, maps and pictures, from a private `data/games/<id>/` folder that never enters git. See `AGENTS.md`, section 5.
+
 ## Services used and what they cost
 
 Everything runs on one PC at home (we use Windows with an NVIDIA card). Only the game master's brain and, if you want them, the

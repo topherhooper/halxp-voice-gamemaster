@@ -1216,5 +1216,12 @@
  "voices.err_other": "Non enregistré (erreur {code}).",
  "voices.not_here": "Dans cette démo, les voix sont enregistrées d'avance. Sur votre propre table, vous les écoutez et les choisissez ici.",
  "voices.describe": "Description de la voix {name}",
- "voices.platform_said": "Description d'origine : {words}"
+ "voices.platform_said": "Description d'origine : {words}",
+ "games.open": "Personnage d'un autre jeu",
+ "games.intro": "Un personnage prêt à jouer pour les aventures d'un autre jeu que cette table connaît.",
+ "games.game": "Jeu",
+ "games.character": "Personnage",
+ "games.failed": "Ce personnage n'a pas pu être créé.",
+ "games.this_table": "la cinquième édition",
+ "games.wrong_sheets": "{names} : fiche faite pour un autre jeu que cette aventure ({game})."
 }

@@ -12,7 +12,7 @@ import os
 import unicodedata
 from pathlib import Path
 
-from . import traps, treasure
+from . import games, traps, treasure
 
 METRES_PER_CELL = 1.5
 VOID_FALL_M = 9               # a creature shoved into the void of a map that says nothing of its depth: a fall of 9 m (3d6)
@@ -44,8 +44,9 @@ def _key(text: str) -> str:
 
 class Board:
     def __init__(self, data_dir: Path, art_dir: Path):
-        self.maps_dir = data_dir / "maps"
+        self.maps_dir = self.own_maps = data_dir / "maps"
         self.art_dir = art_dir
+        self.game: dict | None = None          # another game than the fifth edition is played (server/games.py): its maps, its token pictures
         self.tokens_file = data_dir / "tokens.json"
         self.pcs: list[dict] = []
         self.place: str | None = None
@@ -79,7 +80,20 @@ class Board:
             more = json.loads(book.read_text(encoding="utf-8"))
             cat["types"] = {**{_key(k): v for k, v in more.get("types", {}).items()}, **cat.get("types", {})}
             cat["liste"] = more.get("liste", [])
+        if self.game:          # the game's own creatures and people come first
+            more = games.tokens(self.game)
+            cat["types"] = {**cat.get("types", {}), **{_key(k): v for k, v in (more.get("types") or {}).items()}}
+            cat["noms"] = {**cat.get("noms", {}), **{_key(k): v for k, v in (more.get("noms") or {}).items()}}
         return cat
+
+    def play(self, game: dict | None) -> None:
+        """The game the next adventure is played with: None for the fifth edition and the table's own maps."""
+        self.game = game
+        self.maps_dir = game["dir"] / "maps" if game else self.own_maps
+
+    def _has(self, img: str) -> bool:
+        """Whether a picture exists: in the table's art, or in a game's (jeu/<game>/<file>)."""
+        return bool(games.art_file(img)) if str(img).startswith(games.ART) else (self.art_dir / img).exists()
 
     def reset(self, sheets: list[dict]) -> None:
         self.pcs = sheets
@@ -260,11 +274,11 @@ class Board:
     def _portrait(self, name: str, kind: str | None) -> str:
         cat = self.catalog()
         img = cat["noms"].get(_key(name)) or cat["types"].get(_key(kind or "")) or cat["types"].get("inconnu", "tok_inconnu.jpg")
-        return img if (self.art_dir / img).exists() else "tok_inconnu.jpg"
+        return img if self._has(img) else "tok_inconnu.jpg"
 
     def _pc_portrait(self, sheet: dict, index: int) -> str:
         chosen = sheet.get("portrait")
-        if chosen and (self.art_dir / chosen).exists():
+        if chosen and self._has(chosen):
             return chosen
         gallery = sorted(p.name for p in self.art_dir.glob("pj_*.jpg"))
         return gallery[index % len(gallery)] if gallery else "tok_inconnu.jpg"
@@ -277,7 +291,7 @@ class Board:
         self.levels = {}
         self.map = self._load(place)
         if self.map and self.map.get("variantes"):          # the same place painted several ways: one picture per visit, the grid is the same
-            shown = [self.map["image"]] + [v for v in self.map["variantes"] if (self.art_dir / v).exists()]
+            shown = [self.map["image"]] + [v for v in self.map["variantes"] if self._has(v)]
             self.map = {**self.map, "image": random.choice(shown)}
         self.place = place
         self.tokens = {}
@@ -1152,7 +1166,7 @@ class Board:
         if self.kinds():
             lines += ["Objets qui changent, pour `objets` (genre : états possibles, le premier est celui d'un objet neuf) : "
                       + " ; ".join(f"{k} : {', '.join([v['defaut']] + [e for e in v['etats'] if e != v['defaut']])}" for k, v in self.kinds().items() if not v.get("piege")) + ".", ""]
-            if any(v.get("piege") for v in self.kinds().values()):
+            if not self.game and any(v.get("piege") for v in self.kinds().values()):
                 lines += traps.prompt_lines()
         for path in sorted(self.maps_dir.glob("*.json")):
             m = json.loads(path.read_text(encoding="utf-8"))

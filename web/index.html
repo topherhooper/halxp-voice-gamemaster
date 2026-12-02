@@ -186,6 +186,7 @@
     <h2 data-l10n="page.index.personnages">Personnages</h2>
     <ul id="chars"></ul>
     <button id="quick-open" class="primary" data-l10n="page.index.personnage_rapide">Personnage rapide</button>
+    <button id="game-open" hidden data-l10n="games.open">Personnage d'un autre jeu</button>
     <button id="new-char" data-l10n="page.index.nouveau_personnage_fiche_vide">Nouveau personnage, fiche vide</button>
     <button type="button" id="open-homebrew" data-open-homebrew data-l10n="page.index.contenu_maison">Contenu maison</button>
     <p class="muted small" data-l10n="page.index.le_maitre_du_jeu_lit_ces_fiches_au_debut">Le maître du jeu lit ces fiches au début de la partie. Modifiez-les avant de commencer.</p>
@@ -373,6 +374,27 @@
   <datalist id="sous-classes"></datalist><datalist id="historiques"></datalist>
   <datalist id="especes"><option><span data-l10n="page.index.humain">Humain</span><option><span data-l10n="page.index.elfe">Elfe</span><option><span data-l10n="page.index.nain">Nain</span><option><span data-l10n="page.index.halfelin">Halfelin</span><option><span data-l10n="page.index.gnome">Gnome</span><option><span data-l10n="page.index.drakeide">Drakéide</span><option><span data-l10n="page.index.orc">Orc</span><option><span data-l10n="page.index.tieffelin">Tieffelin</span><option><span data-l10n="page.index.goliath">Goliath</span></datalist>
 </main>
+<dialog id="game-char">
+  <form id="game-form" method="dialog">
+    <h2 data-l10n="games.open">Personnage d'un autre jeu</h2>
+    <p class="muted" data-l10n="games.intro">Un personnage prêt à jouer pour les aventures d'un autre jeu que cette table connaît.</p>
+    <div class="row">
+      <label class="field" id="game-pick"><span data-l10n="games.game">Jeu</span> <select name="jeu"></select></label>
+      <label class="field grow"><span data-l10n="games.character">Personnage</span> <select name="modele"></select></label>
+      <label class="field" id="game-variant"><span>Variante</span> <select name="variante"></select></label>
+    </div>
+    <p class="muted small" id="game-about"></p>
+    <div class="row">
+      <label class="field grow"><span data-l10n="page.index.nom_du_personnage">Nom du personnage</span> <input name="nom" maxlength="40" required></label>
+      <label class="field"><span data-l10n="page.index.joueur">Joueur</span> <input name="joueur" maxlength="40"></label>
+    </div>
+    <p class="warn small" id="game-note"></p>
+    <div class="row">
+      <button class="primary" value="make" data-l10n="page.index.creer_et_enregistrer">Créer et enregistrer</button>
+      <button value="cancel" formnovalidate data-l10n="page.index.annuler">Annuler</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="quick">
   <form id="quick-form" method="dialog">
     <h2 data-l10n="page.index.personnage_rapide">Personnage rapide</h2>

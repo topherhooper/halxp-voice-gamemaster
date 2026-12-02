@@ -114,7 +114,39 @@ strict top-down view so the grid fits; then write its grid by looking at the pic
   write the grid row by row from the picture, name the zones the adventure uses, then open the place in a scripted test game
   and check the tokens stand where they should.
 
-## 5. Before you say it is done
+## 5. Another game than the fifth edition
+
+The table can play adventures written for another role-playing game the person owns (a children's game, another rules system).
+Such a game is a folder `data/games/<id>/`, which `.gitignore` keeps out of git (check with `git check-ignore data/games/x/game.json`):
+what comes from the person's books stays on their machine or in a private repository of their own, never in this public one.
+`server/games.py` reads it; `bench/games_test.py` builds a small made-up one and is the best example of every file.
+
+- `game.json`: `nom`, `description`, and optionally `variantes` (`{"nom": "Tier", "liste": [{"id": "1", "nom": "Tier I", "resume": "..."}]}`):
+  the choice a player makes with the character (a tier, an age group, a starting level).
+- `rules.md` (and `rules.<lang>.md` for another table language): the rules as the game master must apply them, written for a model:
+  what a character is, when dice are rolled and which, how a fight goes, what zero hit points means, what does not exist in this
+  game. In an adventure of this game the game master gets this file in place of the fifth edition's rules, and none of the SRD
+  creatures, magic items, encounter budget or treasure budget. The table's own rule-keeping (concentration, death saving throws)
+  is off: the game master applies the game's rules himself, so say them plainly. Everything about the table itself (tagged
+  lines, voice, dice shown, map, tokens, audio ids) stays as `prompts/gm_system.md` says.
+- `adventures/<id>.md` and `<id>.fiche.json`: as in section 3 (a `<lang>/` folder for another language). The id must not be one of
+  `data/adventures/`. Write every creature's numbers in the adventure: there is no bestiary to look up. On the card, `niveaux` is
+  compared with the sheets' `niveau`: use it for the game's own scale (tiers 1 to 3, for example).
+- `characters/<id>.json`: ready-made characters, `{"modele": {"nom", "cadre", "resume"}, "fiche": {...}, "variantes": {"1": {...}}}`.
+  `fiche` is a sheet in the table's own shape (`data/characters/*.json`: `classe`, `espece`, `niveau`, `pv_max`, `ca`, `vitesse` in
+  metres, `initiative`, `caracteristiques`, `modificateurs`, `competences`, `attaques` with `bonus` and `degats`,
+  `capacites_liste`), so the screens show it and roll for it as usual; the keys of the chosen variant replace the sheet's.
+  Players make one from « Character for another game » on the sheets screen; the sheet carries `"jeu": "<id>"`, the big form
+  then changes only its name, portrait and notes, and it never levels up.
+- `maps/<place>.json`: as in section 3. While an adventure of the game is played, only these maps exist.
+- `art/`: pictures, named `jeu/<id>/<file>` wherever a picture is named (a map's `image`, a card's `image`, a sheet's `portrait`,
+  `tokens.json`). `tokens.json`: `{"types": {...}, "noms": {...}}`, the game's creatures and people over `data/tokens.json`.
+- With nobody ticked on the screens, a game's adventure is played by the sheets made for that game, and the table's own
+  adventures by the others.
+A second game needs no code: a new folder. A rule the table itself must keep for a game (the way it keeps concentration for the
+fifth edition) is code, in `server/`, behind `Table.game`.
+
+## 6. Before you say it is done
 
 - `node --check` on every JS file you touched; `python -m py_compile` on every Python file.
 - The tests: `python tools/run_tests.py` (the fast ones: pure Python on the rules and the data, no server, no model, a few
@@ -124,4 +156,4 @@ strict top-down view so the grid fits; then write its grid by looking at the pic
   `tools/run_tests.py`.
 - Start a test table on another port, open the screen, play the part you changed (a character of the new class, the first scene
   of the new adventure), and look at the result; then stop the test table.
-- `git status`: nothing from the person's books, no `.credentials`, no character sheets in what you commit.
+- `git status`: nothing from the person's books or from `data/games/`, no `.credentials`, no character sheets in what you commit.
