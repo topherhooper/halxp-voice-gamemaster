@@ -149,11 +149,9 @@ class Table:
         sheets = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(self.char_dir.glob("*.json"))]
         if self.cast is None:
             self.cast = {n for w, d in self.devices.items() if w in self.clients for n in d.get("seat", [])}
-        if self.cast:
-            return [s for s in sheets if s.get("nom") in self.cast]
-        if any(s.get("jeu") for s in sheets):          # nobody ticked anything: the sheets made for the game being played, not those of another
-            return [s for s in sheets if games.fits(s, self.game)] or sheets
-        return sheets
+        if self.game or any(s.get("jeu") for s in sheets):          # one game at a table: a sheet made for another game does not play, even ticked
+            sheets = [s for s in sheets if games.fits(s, self.game)]
+        return [s for s in sheets if s.get("nom") in self.cast] or sheets
 
     def system_prompt(self, adventure_id: str) -> str:
         game = games.of_adventure(adventure_id)          # an adventure of another game is played with that game's rules, creatures and maps only
@@ -215,6 +213,9 @@ class Table:
         return "\n\n".join(parts)
 
     async def start(self, adventure_id: str, campaign_id: str = "", campaign_name: str = "") -> None:
+        sheets = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(self.char_dir.glob("*.json"))]
+        if sheets and not any(games.fits(s, games.of_adventure(adventure_id)) for s in sheets):          # sheets, but none for this adventure's game
+            return await self.send({"type": "error", "key": "server.no_hero", "text": "Aucune fiche pour le jeu de cette aventure : créez-en une d'abord."}, log=False)
         self.cast = None
         if self.brain:
             await self.brain.stop()

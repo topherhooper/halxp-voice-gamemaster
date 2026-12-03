@@ -1214,5 +1214,8 @@
  "start.speaker": "Sound plays on this device",
  "start.new_hero": "New hero",
  "start.one_evening": "Told in one evening",
- "start.chapter_n": "Chapter {n}"
+ "start.chapter_n": "Chapter {n}",
+ "games.dnd": "D&D 5e",
+ "games.no_hero": "No hero for {game} yet. Tap \u201cNew hero\u201d to make one.",
+ "server.no_hero": "No character sheet for this adventure's game: make one first."
 }

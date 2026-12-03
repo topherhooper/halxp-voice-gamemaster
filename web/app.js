@@ -1410,14 +1410,25 @@ function renderWho() {
     : t("start.no_sheets");
   $("#start-sheets").className = characters.length ? "" : "primary";
 }
+/* One game at a table: the adventure says which, and only the sheets made for it sit down. Tapping a hero of another game
+   changes the adventure to one of his game; tapping an adventure of another game sends the heroes sitting here back to the shelf. */
+const tableGame = () => adventureList.find(a => a.id === (state.started ? state.adventure : $("#adventure").value))?.jeu?.id || "";
+const fitsTable = c => (c.jeu || "") === tableGame();
+function fitSeats() {
+  if (!adventureList.length || state.started) return;
+  const keep = device.seat.filter(id => { const c = characters.find(x => x.id === id); return !c || fitsTable(c); });
+  if (keep.length !== device.seat.length) { device.seat = keep; device.save(); renderWho(); }
+}
 function renderSeat() {
-  $("#seat").replaceChildren(...(characters.length ? characters.map(c => {
-    const here = device.seat.includes(c.id), taken = !here && device.taken.includes(c.nom);
-    const box = el("input", { type: "checkbox", checked: here, disabled: taken });
+  const order = [...characters].sort((a, b) => fitsTable(b) - fitsTable(a));
+  $("#seat").replaceChildren(...(characters.length ? order.map(c => {
+    const here = device.seat.includes(c.id), taken = !here && device.taken.includes(c.nom), other = !!adventureList.length && !fitsTable(c);
+    const box = el("input", { type: "checkbox", checked: here, disabled: taken || other && state.started });
     box.onchange = () => {
-      device.seat = box.checked ? [...device.seat, c.id].slice(-3) : device.seat.filter(i => i !== c.id);      // two players may share a screen
+      const same = id => (characters.find(x => x.id === id)?.jeu || "") === (c.jeu || "");
+      device.seat = box.checked ? [...device.seat.filter(same), c.id].slice(-3) : device.seat.filter(i => i !== c.id);      // two players may share a screen
       if (box.checked) device.watch = false;
-      device.save(); renderWho(); renderSeat(); followParty(); adventureCards(); if (state.carte) board.tokens();
+      device.save(); followParty(); fitSeats(); renderWho(); renderSeat(); adventureCards(); if (state.carte) board.tokens();
     };
     const what = c.jeu ? [c.classe, gameVariant(c), c.espece].filter(Boolean).join(", ")
       : [[rn(c.classe), c.sous_classe && `(${rn(c.sous_classe)})`, c.niveau && t("sheet.level_label", {level: c.niveau})].filter(Boolean).join(" "), rn(c.espece)].filter(Boolean).join(", ");
@@ -1429,13 +1440,13 @@ function renderSeat() {
       device.taken = device.taken.filter(n => n !== c.nom);
       device.save([c.nom]); renderWho(); renderSeat(); adventureCards(); if (state.carte) board.tokens();
     };
-    return el("label", { className: "check seat-row" + (taken ? " taken" : "") }, box, face,
+    return el("label", { className: "check seat-row" + (taken ? " taken" : "") + (other ? " other" : "") }, box, face,
       el("span", { className: "seat-who" }, el("strong", { textContent: c.nom }),
-        el("small", { textContent: what || t("sheet.incomplete") }),
+        el("small", { textContent: other ? gameOf(c)?.nom || t("games.dnd") : what || t("sheet.incomplete") }),
         el("small", { className: "muted", textContent: taken ? t("sheet.already_taken") : c.joueur ? t("sheet.played_by", {player: c.joueur}) : "" }),
         ...(taken ? [here_now] : [])));
   }) : [el("span", { className: "muted small", textContent: t("sheet.none_yet") })]),
-    (() => { const b = el("button", { type: "button", className: "seat-new", title: $("#start-sheets").textContent }, el("i", { textContent: "+" }), el("strong", { textContent: t("start.new_hero") })); b.onclick = () => $("#start-sheets").click(); return b; })());
+    (() => { const b = el("button", { type: "button", className: "seat-new", title: $("#start-sheets").textContent }, el("i", { textContent: "+" }), el("strong", { textContent: t("start.new_hero") })); b.onclick = () => { const g = tableGame(); if (g && otherGames.some(x => x.id === g && x.modeles.length)) openGameChar(g); else $("#start-sheets").click(); }; return b; })());
   for (const id of ["sound-on", "sound-on-2"]) $("#" + id).checked = device.sound;
   $("#close-start").textContent = device.mine().length ? t("start.return_game") : t("start.watch_only");
 }
@@ -2700,7 +2711,7 @@ function connect() {
     }
     else if (m.type === "thinking") $("#thinking").hidden = !m.on;
     else if (m.type === "shove" && m.refused) shoveRefused(m);
-    else if (m.type === "error") { addLine("error", t("misc.problem"), serverText(m), 0, m.ts); $("#mic-status").textContent = serverText(m); }
+    else if (m.type === "error") { addLine("error", t("misc.problem"), serverText(m), 0, m.ts); $("#mic-status").textContent = serverText(m); if (!state.started) { $("#start").disabled = false; $("#campaign-note").textContent = serverText(m); } }
   };
 }
 /* The notices laid over the top of the map (the order of the fight, "your turn", the turn's announcement, the dice just rolled, the subtitles) each have
@@ -3371,15 +3382,18 @@ function shelfOf(a) {
 }
 const partyGame = () => { const g = [...new Set(characters.filter(c => device.seat.includes(c.id)).map(c => c.jeu || ""))]; return g.length === 1 ? g[0] : null; };
 /* Who sits down says which game is played: the adventure follows, unless a campaign already holds it. */
+const lastAdv = {};
 function followParty() {
   const sel = $("#adventure"), g = partyGame(), now = adventureList.find(x => x.id === sel.value);
   if (g === null || !now || sel.disabled || (now.jeu?.id || "") === g) return;
-  const next = [...sel.options].find(o => !o.disabled && (adventureList.find(x => x.id === o.value)?.jeu?.id || "") === g);
+  const open = [...sel.options].filter(o => !o.disabled && (adventureList.find(x => x.id === o.value)?.jeu?.id || "") === g);
+  const next = open.find(o => o.value === lastAdv[g]) || open[0];          // the adventure last chosen for this game, if there is one
   if (next) { sel.value = next.value; nameCampaign(); }
 }
 let advPicked = false;          // until a poster is tapped, the adventure shown is one for the game of who sits here
 function adventureCards() {
   if (!advPicked && !state.started) followParty();
+  { const before = device.seat.length; fitSeats(); if (device.seat.length !== before) renderSeat(); }
   const sel = $("#adventure"), g = partyGame(), shelves = new Map();
   for (const o of sel.options) {
     const a = adventureList.find(x => x.id === o.value) || { title: o.textContent }, s = shelfOf(a);
@@ -3398,7 +3412,7 @@ function adventureCards() {
         ...(f.image ? [Object.assign(el("img", { src: ART + f.image, alt: "", loading: "lazy" }), { style: f.cadrage ? `object-position: ${f.cadrage}` : "" })] : []),
         ...(at.num ? [el("i", { className: "adv-num", textContent: at.num })] : []), el("b", { textContent: at.short || o.textContent }));
       b.dataset.id = o.value; b.setAttribute("aria-checked", String(on));
-      b.onclick = () => { advPicked = true; sel.value = o.value; adventureCards(); nameCampaign(); };
+      b.onclick = () => { advPicked = true; sel.value = o.value; lastAdv[a.jeu?.id || ""] = o.value; fitSeats(); renderSeat(); adventureCards(); nameCampaign(); };
       return b;
     })); row.dataset.key = s.key; return row; })())));
   for (const r of $$("#adventure-list .shelf-row")) { if (r.dataset.key in keep) r.scrollLeft = keep[r.dataset.key]; else { const on = $(".adv-card.on", r); if (on) r.scrollLeft = on.offsetLeft - r.clientWidth / 2 + on.offsetWidth / 2; } }
@@ -3418,6 +3432,7 @@ function adventureCards() {
   if (strangers.length) { $("#party-note").classList.add("off"); return void ($("#party-note").textContent = t("games.wrong_sheets", {names: strangers.map(c => c.nom).join(", "), game: chosen.jeu?.nom || t("games.this_table")})); }
   const note = $("#party-note"), levels = party.map(c => +c.niveau || 1), lo = Math.min(...levels), hi = Math.max(...levels);
   note.classList.remove("off");
+  if (characters.length && !characters.some(fitsTable)) { note.classList.add("off"); return void (note.textContent = t("games.no_hero", {game: chosen.jeu?.nom || t("games.dnd")})); }
   if (chosen.jeu) return void (note.textContent = "");          // another game counts no levels
   if (!party.length || !f.joueurs || !f.niveaux) return void (note.textContent = f.joueurs ? t("campaign.advice_disclaimer") : "");
   const who = (lo === hi ? tn("campaign.party_level", party.length, {level: lo}) : tn("campaign.party_levels", party.length, {lo, hi}));
@@ -4520,9 +4535,10 @@ async function loadGames() {
   try { otherGames = await (await fetch("/api/games")).json(); } catch { otherGames = []; }
   $("#game-open").hidden = !otherGames.some(g => g.modeles.length);
 }
-function openGameChar() {
+function openGameChar(want) {
   const f = $("#game-form").elements, games = otherGames.filter(g => g.modeles.length);
   f.jeu.replaceChildren(...games.map(g => el("option", { value: g.id, textContent: g.nom })));
+  if (typeof want === "string" && games.some(g => g.id === want)) f.jeu.value = want;
   $("#game-pick").hidden = games.length < 2;
   const fill = () => {
     const g = games.find(x => x.id === f.jeu.value) || games[0], groups = [...new Set(g.modeles.map(m => m.cadre))];
@@ -4532,11 +4548,25 @@ function openGameChar() {
     f.variante.replaceChildren(...list.map(v => el("option", { value: v.id, textContent: v.nom })));
     $("#game-variant").hidden = !list.length;
     $("#game-variant span").textContent = g.variantes?.nom || "";
+    $("#game-char h2").textContent = t("start.new_hero") + " · " + g.nom;
     about();
   };
   const about = () => {
-    const g = games.find(x => x.id === f.jeu.value) || games[0], m = g.modeles.find(x => x.id === f.modele.value);
-    $("#game-about").textContent = [m?.resume, g.variantes?.liste?.find(v => String(v.id) === f.variante.value)?.resume].filter(Boolean).join(" ");
+    const g = games.find(x => x.id === f.jeu.value) || games[0], m = g.modeles.find(x => x.id === f.modele.value), list = g.variantes?.liste || [];
+    $("#game-about").textContent = [m?.resume, list.find(v => String(v.id) === f.variante.value)?.resume].filter(Boolean).join(" ");
+    const groups = [...new Set(g.modeles.map(x => x.cadre))];          // the same choices as faces and pills: the selects above stay the form's own values
+    $("#game-faces").replaceChildren(...groups.flatMap(k => [...(groups.length > 1 ? [el("h3", { textContent: k || g.nom })] : []), el("div", { className: "face-row" }, ...g.modeles.filter(x => x.cadre === k).map(x => {
+      const b = el("button", { type: "button", className: "hero-face" + (x.id === f.modele.value ? " on" : ""), title: x.resume || "" }, el("img", { alt: "", src: ART + (x.portrait || "tok_inconnu.jpg") }), el("strong", { textContent: x.nom }));
+      b.setAttribute("aria-pressed", String(x.id === f.modele.value));
+      b.onclick = () => { f.modele.value = x.id; about(); };
+      return b;
+    }))]));
+    $("#game-tiers").replaceChildren(...list.map(v => {
+      const b = el("button", { type: "button", className: "hero-tier" + (String(v.id) === f.variante.value ? " on" : ""), textContent: v.nom, title: v.resume || "" });
+      b.setAttribute("aria-pressed", String(String(v.id) === f.variante.value));
+      b.onclick = () => { f.variante.value = v.id; about(); };
+      return b;
+    }));
   };
   f.jeu.onchange = fill; f.modele.onchange = f.variante.onchange = about;
   f.nom.value = ""; $("#game-note").textContent = "";
@@ -4555,7 +4585,10 @@ async function makeGameChar(e) {
   $("#game-char").close();
   await loadCharacters();
   const c = characters.find(x => x.id === made.id);
-  if (c) fillSheet(c);
+  if (!c) return;
+  if (!$("#view-sheets").hidden || state.started) return void fillSheet(c);
+  device.seat = [...device.seat.filter(id => (characters.find(x => x.id === id)?.jeu || "") === (c.jeu || "")), c.id].slice(-3); device.watch = false;          // made from the screen before a game: the new hero sits down
+  device.save(); followParty(); fitSeats(); renderWho(); renderSeat(); adventureCards();
 }
 function renderCharList() {
   $("#chars").replaceChildren(...characters.map(c => {
@@ -4642,6 +4675,10 @@ async function init() {
     const v = $("#campaign").value, name = $("#campaign-name").value.trim();
     if (v === "+" && !name) { $("#campaign-name").focus(); $("#campaign-note").textContent = t("campaign.name_needed"); return; }
     if (ws?.readyState !== 1) { $("#campaign-note").textContent = t("campaign.not_connected_yet"); return; }
+    if (characters.length && !characters.some(fitsTable)) {          // nobody to play this game: the way to make a hero is shown, not a game with the wrong sheets
+      const tile = $(".seat-new"); tile?.scrollIntoView({ block: "center", behavior: "smooth" }); tile?.animate?.([{ transform: "scale(1)" }, { transform: "scale(1.18)" }, { transform: "scale(1)" }], { duration: 500, iterations: 2 });
+      return;
+    }
     audio.unlock();
     send({ type: "start", adventure: $("#adventure").value, campaign: v === "+" ? "" : v, campaign_name: v === "+" ? name : "" });
     $("#start").disabled = true;

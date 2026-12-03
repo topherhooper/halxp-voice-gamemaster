@@ -1227,5 +1227,8 @@
  "start.speaker": "Le son sort de ce poste",
  "start.new_hero": "Nouveau héros",
  "start.one_evening": "En une soirée",
- "start.chapter_n": "Chapitre {n}"
+ "start.chapter_n": "Chapitre {n}",
+ "games.dnd": "D&D 5e",
+ "games.no_hero": "Pas encore de h\u00e9ros pour {game}. Touchez \u00ab Nouveau h\u00e9ros \u00bb pour en cr\u00e9er un.",
+ "server.no_hero": "Aucune fiche pour le jeu de cette aventure : cr\u00e9ez-en une d'abord."
 }

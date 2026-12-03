@@ -58,6 +58,32 @@
 .seat-new:hover i { transform: rotate(90deg); border-color: var(--lamp); color: var(--lamp); }
 .seat-new strong { font: 600 1.1rem/1.1 var(--tale); }
 
+/* a hero made for another game than the adventure chosen: small and grey, a tap away */
+#start-panel:not(.choosing) .seat-row.other { width: 92px; opacity: .6; align-self: center; }
+#start-panel:not(.choosing) .seat-row.other:hover { opacity: 1; }
+#start-panel:not(.choosing) .seat-row.other .seat-face { width: 62px; height: 62px; filter: grayscale(1) brightness(.7); }
+#start-panel:not(.choosing) .seat-row.other .seat-who strong { font-size: 1rem; }
+#start-panel:not(.choosing) .seat-row.other .seat-who small:nth-of-type(2) { display: none; }
+#start-panel.choosing .seat-row.other { display: none; }
+
+/* ---- a hero of another game: faces and pills, the selects they stand for kept out of sight ---- */
+#game-char { width: min(860px, 96vw); }
+#game-form > .row:first-of-type label:not(#game-pick), #game-form > p[data-l10n="games.intro"] { display: none; }
+#game-faces { display: grid; gap: 6px; }
+#game-faces h3 { margin: 8px 0 0; font: 800 .85rem/1 var(--ui); letter-spacing: .16em; text-transform: uppercase; color: var(--fog); }
+.face-row { display: flex; flex-wrap: wrap; gap: 8px 6px; }
+.hero-face { display: grid; justify-items: center; align-content: start; gap: 6px; width: 116px; padding: 8px 2px 6px; background: none; border-radius: 12px; }
+.hero-face img { width: 78px; height: 78px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px rgba(174, 187, 184, .3); filter: saturate(.6) brightness(.85); transition: transform .2s cubic-bezier(.3, 1.6, .5, 1), filter .2s, box-shadow .2s; }
+.hero-face strong { font: 600 .95rem/1.1 var(--tale); text-align: center; overflow-wrap: anywhere; }
+.hero-face:hover:not(:disabled) { background: none; }
+.hero-face:hover img { filter: none; transform: translateY(-2px); }
+.hero-face.on img { filter: none; transform: scale(1.1); box-shadow: 0 0 0 3px var(--lamp), 0 0 22px rgba(242, 181, 68, .5); }
+.hero-face.on strong { color: var(--lamp); }
+#game-tiers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.hero-tier { padding: 8px 22px 9px; border-radius: 99px; font: 600 1.1rem/1 var(--tale); background: rgba(19, 35, 42, .9); box-shadow: inset 0 0 0 1px var(--line); }
+.hero-tier.on, .hero-tier.on:hover { background: var(--lamp); color: #17242a; }
+#game-about { min-height: 2.7em; font: italic 400 1.02rem/1.35 var(--tale); }
+
 /* ---- the adventures: posters on shelves ---- */
 #start-panel:not(.choosing) > #adventure-box { order: 4; margin-top: 30px; margin-inline: 0; min-width: 0; }
 #start-panel:not(.choosing) #adventure-label { font: 600 clamp(1.5rem, 3vw, 2.1rem)/1.15 var(--tale); margin-inline: clamp(16px, 5vw, 72px); }
