@@ -1,0 +1,128 @@
+/* The screen before a game (this fork): tonight's adventure told large, the heroes as faces to tap, the adventures as posters
+   on shelves. Only the look: the page and its scripts stay those of style.css and app.js. The small panel that picks a seat
+   during a game (.choosing) keeps the look of style.css, the hero and shelves being hidden there. */
+
+.hue0 { --hue: #f2b544; } .hue1 { --hue: #5cc8a8; } .hue2 { --hue: #ff8e6b; } .hue3 { --hue: #c59bff; } .hue4 { --hue: #ff8fc0; }
+
+#start-panel.choosing #start-hero, #start-panel.choosing .seat-new { display: none; }
+#start-panel.choosing #sound-box { font-size: .9rem; color: var(--fog); }
+
+#start-panel:not(.choosing) {
+  inset: 0; left: 0; top: 0; transform: none; width: auto; max-height: none; border-radius: 0; box-shadow: none; backdrop-filter: none;
+  background: var(--abyss); padding: 0 0 0; gap: 0; align-content: start; overflow: hidden auto; isolation: isolate; scrollbar-width: thin;
+}
+/* the chosen cover again, out of focus, as the light of the whole room */
+#start-panel:not(.choosing)::before {
+  content: ""; position: fixed; inset: -60px; z-index: -1; background: var(--cover, none) center / cover; filter: blur(60px) saturate(1.3); opacity: .34;
+  transition: background-image .6s;
+}
+#start-panel:not(.choosing) > * { margin-inline: clamp(16px, 5vw, 72px); }
+#start-panel:not(.choosing) > #start-chars, #start-panel:not(.choosing) > #start-sheets, #start-panel:not(.choosing) #seat-box > legend,
+#start-panel:not(.choosing) #seat-box > p, #start-panel:not(.choosing) #campaign-list > .camp-card > small { display: none; }
+
+/* ---- tonight's adventure ---- */
+#start-panel:not(.choosing) > #start-hero { order: 1; margin: 0; position: relative; min-height: clamp(300px, 52vh, 560px); display: grid; align-items: end; overflow: hidden; }
+#hero-art { position: absolute; inset: 0; background: center / cover no-repeat; animation: hero-drift 38s ease-in-out infinite alternate; transition: background-image .5s;
+  mask-image: linear-gradient(to bottom, #000 55%, transparent 100%); }
+#start-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 14, 18, .92) 0%, rgba(8, 14, 18, .62) 38%, rgba(8, 14, 18, 0) 72%), linear-gradient(0deg, var(--abyss) 0%, rgba(12, 22, 27, 0) 46%); }
+@keyframes hero-drift { from { transform: scale(1.03) translate(0, 0); } to { transform: scale(1.12) translate(-1.5%, -1%); } }
+#hero-text { position: relative; z-index: 1; display: grid; gap: 10px; justify-items: start; max-width: 780px; padding: 90px clamp(16px, 5vw, 72px) 34px; }
+#hero-kicker { font: 800 .95rem/1 var(--ui); letter-spacing: .16em; text-transform: uppercase; color: #10191d; background: var(--hue); padding: 6px 12px 5px; border-radius: 4px; transform: rotate(-1.2deg); }
+#hero-kicker:empty { display: none; }
+#hero-title { font: 600 clamp(2.4rem, 6.4vw, 5rem)/.98 var(--tale); letter-spacing: -.01em; text-wrap: balance; text-shadow: 0 3px 30px rgba(0, 0, 0, .6); }
+#hero-hook { font: italic 400 clamp(1.1rem, 2vw, 1.45rem)/1.3 var(--tale); color: var(--bone); max-width: 34em; text-wrap: balance; }
+#hero-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; }
+#hero-facts span { padding: 3px 11px 4px; border-radius: 99px; font-size: .92rem; background: rgba(12, 22, 27, .6); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 55%, transparent); backdrop-filter: blur(6px); }
+
+/* ---- who sits down: faces, not boxes to tick ---- */
+#start-panel:not(.choosing) > #start-title { order: 2; font-size: clamp(1.5rem, 3vw, 2.1rem); margin-top: 6px; }
+#start-panel:not(.choosing) > #seat-box { order: 3; border: 0; padding: 0; margin-top: 14px; margin-bottom: 0; min-width: 0; }
+#start-panel:not(.choosing) .seat { display: flex; flex-wrap: wrap; gap: 14px 22px; grid-template-columns: none; align-items: start; }
+#start-panel:not(.choosing) .seat-row, .seat-new { display: grid; grid-template-columns: none; justify-items: center; align-content: start; gap: 9px; width: 124px; text-align: center; cursor: pointer; position: relative; }
+#start-panel:not(.choosing) .seat-row > input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#start-panel:not(.choosing) .seat-face, .seat-new i { width: 104px; height: 104px; border-radius: 50%; }
+#start-panel:not(.choosing) .seat-face { box-shadow: 0 0 0 3px rgba(174, 187, 184, .28); filter: saturate(.35) brightness(.72); transition: transform .25s cubic-bezier(.3, 1.6, .5, 1), filter .25s, box-shadow .25s; }
+#start-panel:not(.choosing) .seat-row:hover .seat-face { filter: saturate(.8) brightness(.95); transform: translateY(-3px); }
+#start-panel:not(.choosing) .seat-row > input:checked ~ .seat-face { filter: none; transform: translateY(-6px) scale(1.06); box-shadow: 0 0 0 4px var(--lamp), 0 0 34px 4px rgba(242, 181, 68, .55), 0 14px 24px rgba(0, 0, 0, .5); }
+#start-panel:not(.choosing) .seat-row > input:focus-visible ~ .seat-face { outline: 2px solid var(--bone); outline-offset: 6px; }
+#start-panel:not(.choosing) .seat-who { justify-items: center; }
+#start-panel:not(.choosing) .seat-who strong { font: 600 1.25rem/1.1 var(--tale); }
+#start-panel:not(.choosing) .seat-row > input:checked ~ .seat-who strong { color: var(--lamp); }
+#start-panel:not(.choosing) .seat-who small { white-space: normal; color: var(--fog); font-size: .85rem; }
+#start-panel:not(.choosing) .seat-who small:nth-of-type(2):empty { display: none; }
+#start-panel:not(.choosing) .seat-row.taken .seat-face { filter: grayscale(1) brightness(.6); }
+#start-panel:not(.choosing) .seat-take { justify-self: center; }
+.seat-new { background: none; padding: 0; color: var(--fog); }
+.seat-new:hover:not(:disabled) { background: none; color: var(--bone); }
+.seat-new i { display: grid; place-items: center; font: 300 3rem/1 var(--ui); font-style: normal; border: 2px dashed rgba(174, 187, 184, .45); transition: transform .25s, border-color .25s; }
+.seat-new:hover i { transform: rotate(90deg); border-color: var(--lamp); color: var(--lamp); }
+.seat-new strong { font: 600 1.1rem/1.1 var(--tale); }
+
+/* ---- the adventures: posters on shelves ---- */
+#start-panel:not(.choosing) > #adventure-box { order: 4; margin-top: 30px; margin-inline: 0; min-width: 0; }
+#start-panel:not(.choosing) #adventure-label { font: 600 clamp(1.5rem, 3vw, 2.1rem)/1.15 var(--tale); margin-inline: clamp(16px, 5vw, 72px); }
+#start-panel:not(.choosing) #adventure-list { display: grid; gap: 20px; margin-top: 10px; max-height: none; overflow: visible; padding: 0; }
+.shelf { display: grid; gap: 0; min-width: 0; transition: opacity .3s; }
+.shelf.far { opacity: .45; }
+.shelf.far:hover, .shelf.far:focus-within { opacity: 1; }
+.shelf h3 { margin: 0 clamp(16px, 5vw, 72px); font: 800 .92rem/1 var(--ui); letter-spacing: .16em; text-transform: uppercase; color: var(--hue); display: flex; align-items: center; gap: 12px; }
+.shelf h3::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--hue) 60%, transparent), transparent); }
+.shelf-row { display: flex; gap: 16px; overflow: auto hidden; padding: 22px clamp(16px, 5vw, 72px) 18px; scroll-snap-type: x proximity; scroll-padding-inline: clamp(16px, 5vw, 72px); scrollbar-width: none; }
+.shelf-row::-webkit-scrollbar { display: none; }
+.shelf .adv-card { position: relative; flex: 0 0 clamp(150px, 17vw, 215px); aspect-ratio: 2 / 3; display: grid; grid-template-columns: none; align-items: end; padding: 0; border-radius: 12px; overflow: hidden; scroll-snap-align: start;
+  background: var(--deep); box-shadow: 0 10px 22px rgba(0, 0, 0, .5); transition: transform .25s cubic-bezier(.3, 1.5, .5, 1), box-shadow .25s; text-align: left; }
+.shelf .adv-card img { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; aspect-ratio: auto; object-fit: cover; transition: transform .5s; }
+.shelf .adv-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(8, 14, 18, .95) 0%, rgba(8, 14, 18, .5) 34%, rgba(8, 14, 18, 0) 60%); }
+.shelf .adv-card b { position: relative; z-index: 1; padding: 0 12px 13px; font: 600 1.22rem/1.08 var(--tale); text-wrap: balance; color: var(--bone); }
+.shelf .adv-card:hover:not(:disabled) { transform: translateY(-6px) rotate(-.8deg); background: var(--deep); }
+.shelf .adv-card:hover:not(:disabled) img { transform: scale(1.06); }
+.shelf .adv-card.on { transform: translateY(-8px) scale(1.03); box-shadow: 0 0 0 3px var(--hue), 0 0 34px color-mix(in srgb, var(--hue) 55%, transparent), 0 16px 26px rgba(0, 0, 0, .55); }
+.shelf .adv-card.on b { color: var(--hue); }
+.shelf .adv-card:disabled { opacity: .3; filter: grayscale(.8); }
+.adv-num { position: absolute; z-index: 1; top: 8px; left: 10px; font: 600 2.6rem/1 var(--tale); font-style: normal; color: var(--bone); text-shadow: 0 2px 12px rgba(0, 0, 0, .9); }
+.adv-card.on .adv-num { color: var(--hue); }
+
+/* ---- one evening, or a campaign that remembers ---- */
+#start-panel:not(.choosing) > .row { order: 5; margin-top: 22px; }
+#start-panel:not(.choosing) #campaign-label { font: 600 clamp(1.5rem, 3vw, 2.1rem)/1.15 var(--tale); }
+#start-panel:not(.choosing) #campaign-list { display: flex; flex-wrap: wrap; gap: 10px; max-height: none; overflow: visible; margin-top: 12px; }
+#start-panel:not(.choosing) #campaign-list > .camp-card { padding: 9px 20px 10px; border-radius: 99px; background: rgba(19, 35, 42, .7); }
+#start-panel:not(.choosing) #campaign-list > .camp-card > b { font-size: 1.1rem; }
+#start-panel:not(.choosing) #campaign-list > .camp-card.on { background: var(--lamp); box-shadow: 0 0 26px rgba(242, 181, 68, .4); }
+#start-panel:not(.choosing) #campaign-list > .camp-card.on > b { color: #17242a; }
+#start-panel:not(.choosing) .camp-slot { flex: 1 1 300px; max-width: 460px; order: -1; }
+#start-panel:not(.choosing) .camp-slot .camp-card { background: rgba(19, 35, 42, .7); }
+#start-panel:not(.choosing) > #campaign-name-box { order: 6; margin-top: 12px; max-width: 460px; }
+#start-panel:not(.choosing) > #campaign-note { order: 6; margin-top: 8px; }
+#start-panel:not(.choosing) > #journal { order: 6; margin-top: 8px; }
+#start-panel:not(.choosing) > #sound-box { order: 7; margin-top: 20px; justify-self: start; align-items: center; padding: 7px 16px 8px 12px; border-radius: 99px; background: rgba(19, 35, 42, .7); box-shadow: inset 0 0 0 1px var(--line); }
+#start-panel:not(.choosing) > #sound-box:has(input:checked) { box-shadow: inset 0 0 0 1px var(--kelp); }
+#start-panel:not(.choosing) > #sound-warn { order: 7; margin-top: 6px; }
+
+/* ---- the way in, always in reach ---- */
+#start-panel:not(.choosing) > #start-row { order: 9; position: sticky; bottom: 0; z-index: 3; margin: 34px 0 0; padding: 26px clamp(16px, 5vw, 72px) 20px; gap: 22px;
+  background: linear-gradient(0deg, rgba(8, 14, 18, .97) 62%, rgba(8, 14, 18, 0)); }
+#start-panel:not(.choosing) #party-note { font-size: 1rem; }
+#start-panel:not(.choosing) #start { flex: none; font: 600 1.55rem/1 var(--tale); padding: 16px 40px 18px; border-radius: 99px; background: var(--lamp); color: #17242a;
+  box-shadow: 0 0 0 0 rgba(242, 181, 68, .5), 0 10px 26px rgba(0, 0, 0, .5); animation: start-glow 2.8s ease-in-out infinite; transition: transform .2s; }
+#start-panel:not(.choosing) #start:hover:not(:disabled) { background: #ffd071; transform: scale(1.05); }
+#start-panel:not(.choosing) #start:disabled { animation: none; }
+@keyframes start-glow { 50% { box-shadow: 0 0 0 12px rgba(242, 181, 68, 0), 0 10px 26px rgba(0, 0, 0, .5); } }
+#start-panel:not(.choosing) > #close-start { order: 10; margin-bottom: 12px; }
+
+/* the buttons of the top bar stay above this screen */
+#topbar { z-index: 30; }
+
+@media (max-width: 640px) {
+  #start-panel:not(.choosing) > #start-hero { min-height: 56vh; }
+  #start-hero::after { background: linear-gradient(0deg, var(--abyss) 0%, rgba(12, 22, 27, .7) 40%, rgba(12, 22, 27, 0) 78%); }
+  #hero-text { padding-top: 70px; padding-bottom: 22px; }
+  #start-panel:not(.choosing) .seat { gap: 12px 10px; }
+  #start-panel:not(.choosing) .seat-row, .seat-new { width: 96px; }
+  #start-panel:not(.choosing) .seat-face, .seat-new i { width: 80px; height: 80px; }
+  .shelf-row { gap: 12px; }
+  .shelf .adv-card { flex-basis: 138px; }
+  .shelf .adv-card b { font-size: 1.05rem; }
+  #start-panel:not(.choosing) > #start-row { padding-top: 18px; gap: 10px; }
+  #start-panel:not(.choosing) #start { font-size: 1.35rem; }
+}

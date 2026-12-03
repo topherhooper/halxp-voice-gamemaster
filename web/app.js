@@ -1417,7 +1417,7 @@ function renderSeat() {
     box.onchange = () => {
       device.seat = box.checked ? [...device.seat, c.id].slice(-3) : device.seat.filter(i => i !== c.id);      // two players may share a screen
       if (box.checked) device.watch = false;
-      device.save(); renderWho(); renderSeat(); adventureCards(); if (state.carte) board.tokens();
+      device.save(); renderWho(); renderSeat(); followParty(); adventureCards(); if (state.carte) board.tokens();
     };
     const what = c.jeu ? [c.classe, gameVariant(c), c.espece].filter(Boolean).join(", ")
       : [[rn(c.classe), c.sous_classe && `(${rn(c.sous_classe)})`, c.niveau && t("sheet.level_label", {level: c.niveau})].filter(Boolean).join(" "), rn(c.espece)].filter(Boolean).join(", ");
@@ -1434,7 +1434,8 @@ function renderSeat() {
         el("small", { textContent: what || t("sheet.incomplete") }),
         el("small", { className: "muted", textContent: taken ? t("sheet.already_taken") : c.joueur ? t("sheet.played_by", {player: c.joueur}) : "" }),
         ...(taken ? [here_now] : [])));
-  }) : [el("span", { className: "muted small", textContent: t("sheet.none_yet") })]));
+  }) : [el("span", { className: "muted small", textContent: t("sheet.none_yet") })]),
+    (() => { const b = el("button", { type: "button", className: "seat-new", title: $("#start-sheets").textContent }, el("i", { textContent: "+" }), el("strong", { textContent: t("start.new_hero") })); b.onclick = () => $("#start-sheets").click(); return b; })());
   for (const id of ["sound-on", "sound-on-2"]) $("#" + id).checked = device.sound;
   $("#close-start").textContent = device.mine().length ? t("start.return_game") : t("start.watch_only");
 }
@@ -3362,25 +3363,62 @@ function campaignCards() {
 }
 /* The adventures as cards. The advised party is a suggestion: the GM scales the fights to who really sits down. */
 const span = (r, one, many) => !Array.isArray(r) ? "" : r[0] === r[1] ? `${r[0]} ${r[0] > 1 ? many : one}` : `${r[0]} à ${r[1]} ${many}`;
+/* Where an adventure stands on the shelves: its game, or the story it is a chapter of, or the stories told in one evening. */
+function shelfOf(a) {
+  if (a.jeu) return { key: "jeu:" + a.jeu.id, name: a.jeu.nom, short: a.title, jeu: a.jeu.id };
+  const m = /^(.+?), (?:chapitre|chapter) (\d+)\s*:\s*(.+)$/i.exec(a.title || "");
+  return m ? { key: m[1], name: m[1], num: m[2], short: m[3] } : { key: "", name: t("start.one_evening"), short: a.title };
+}
+const partyGame = () => { const g = [...new Set(characters.filter(c => device.seat.includes(c.id)).map(c => c.jeu || ""))]; return g.length === 1 ? g[0] : null; };
+/* Who sits down says which game is played: the adventure follows, unless a campaign already holds it. */
+function followParty() {
+  const sel = $("#adventure"), g = partyGame(), now = adventureList.find(x => x.id === sel.value);
+  if (g === null || !now || sel.disabled || (now.jeu?.id || "") === g) return;
+  const next = [...sel.options].find(o => !o.disabled && (adventureList.find(x => x.id === o.value)?.jeu?.id || "") === g);
+  if (next) { sel.value = next.value; nameCampaign(); }
+}
+let advPicked = false;          // until a poster is tapped, the adventure shown is one for the game of who sits here
 function adventureCards() {
-  const sel = $("#adventure");
-  $("#adventure-list").replaceChildren(...[...sel.options].map(o => {
-    const a = adventureList.find(x => x.id === o.value) || {}, f = a.fiche || {}, on = sel.value === o.value;
-    const facts = [f.duree, (!Array.isArray(f.joueurs) ? "" : f.joueurs[0] === f.joueurs[1] ? tn("campaign.players_n", f.joueurs[0]) : t("campaign.players_range", {lo: f.joueurs[0], hi: f.joueurs[1]})), f.niveaux && (f.niveaux[0] === f.niveaux[1] ? t("campaign.level_n", {level: f.niveaux[0]}) : t("campaign.levels_range", {lo: f.niveaux[0], hi: f.niveaux[1]}))].filter(Boolean);
-    const b = el("button", { type: "button", className: "adv-card" + (on ? " on" : ""), role: "radio", disabled: o.disabled || sel.disabled && !on },
-      ...(f.image ? [Object.assign(el("img", { src: ART + f.image, alt: "", loading: "lazy" }), { style: f.cadrage ? `object-position: ${f.cadrage}` : "" })] : []),
-      el("span", { className: "adv-text" }, el("b", { textContent: a.title || o.textContent }), ...(f.accroche ? [el("em", { textContent: f.accroche })] : []), ...(f.resume ? [el("small", { textContent: f.resume })] : []),
-        ...(facts.length || f.ambiance || a.jeu ? [el("span", { className: "adv-facts" }, ...(a.jeu ? [el("span", { className: "adv-game", textContent: a.jeu.nom })] : []), ...facts.map(t => el("span", { textContent: t })), ...(f.ambiance ? [el("span", { className: "mood", textContent: f.ambiance.join(", ") })] : []))] : [])));
-    b.dataset.id = o.value; b.setAttribute("aria-checked", String(on));
-    b.onclick = () => { sel.value = o.value; adventureCards(); nameCampaign(); };
-    return b;
-  }));
+  if (!advPicked && !state.started) followParty();
+  const sel = $("#adventure"), g = partyGame(), shelves = new Map();
+  for (const o of sel.options) {
+    const a = adventureList.find(x => x.id === o.value) || { title: o.textContent }, s = shelfOf(a);
+    if (!shelves.has(s.key)) shelves.set(s.key, { ...s, list: [] });
+    shelves.get(s.key).list.push({ o, a, s });
+  }
+  const facts = (a, f = a.fiche || {}) => [f.duree, (!Array.isArray(f.joueurs) ? "" : f.joueurs[0] === f.joueurs[1] ? tn("campaign.players_n", f.joueurs[0]) : t("campaign.players_range", {lo: f.joueurs[0], hi: f.joueurs[1]})), !a.jeu && f.niveaux && (f.niveaux[0] === f.niveaux[1] ? t("campaign.level_n", {level: f.niveaux[0]}) : t("campaign.levels_range", {lo: f.niveaux[0], hi: f.niveaux[1]})), ...(f.ambiance || [])].filter(Boolean);
+  const rows = [...shelves.values()].map((s, i) => ({ ...s, hue: i % 5 })).sort((x, y) => g === null ? 0 : ((y.jeu || "") === g) - ((x.jeu || "") === g));          // the party's own game comes first
+  for (const s of rows) s.list.sort((x, y) => (Number(x.s.num) || 0) - (Number(y.s.num) || 0));
+  const keep = Object.fromEntries($$("#adventure-list .shelf-row").map(r => [r.dataset.key, r.scrollLeft]));
+  $("#adventure-list").replaceChildren(...rows.map(s => el("section", { className: "shelf hue" + s.hue + (g !== null && (s.jeu || "") !== g ? " far" : "") },
+    el("h3", { textContent: s.name }),
+    (() => { const row = el("div", { className: "shelf-row" }, ...s.list.map(({ o, a, s: at }) => {
+      const f = a.fiche || {}, on = sel.value === o.value;
+      const b = el("button", { type: "button", className: "adv-card" + (on ? " on" : ""), role: "radio", disabled: o.disabled || sel.disabled && !on, title: a.title || o.textContent },
+        ...(f.image ? [Object.assign(el("img", { src: ART + f.image, alt: "", loading: "lazy" }), { style: f.cadrage ? `object-position: ${f.cadrage}` : "" })] : []),
+        ...(at.num ? [el("i", { className: "adv-num", textContent: at.num })] : []), el("b", { textContent: at.short || o.textContent }));
+      b.dataset.id = o.value; b.setAttribute("aria-checked", String(on));
+      b.onclick = () => { advPicked = true; sel.value = o.value; adventureCards(); nameCampaign(); };
+      return b;
+    })); row.dataset.key = s.key; return row; })())));
+  for (const r of $$("#adventure-list .shelf-row")) { if (r.dataset.key in keep) r.scrollLeft = keep[r.dataset.key]; else { const on = $(".adv-card.on", r); if (on) r.scrollLeft = on.offsetLeft - r.clientWidth / 2 + on.offsetWidth / 2; } }
+  {          // the adventure chosen, told large above everything
+    const a = adventureList.find(x => x.id === sel.value) || {}, f = a.fiche || {}, at = shelfOf(a), row = rows.find(s => s.key === at.key);
+    const hero = $("#start-hero"), art = f.image ? `url("${ART + f.image}")` : "none";
+    hero.className = "hue" + (row ? row.hue : 0);
+    if (hero.dataset.id !== (a.id || "")) { hero.dataset.id = a.id || ""; $("#hero-art").style.backgroundImage = art; $("#hero-art").style.backgroundPosition = f.cadrage || ""; $("#start-panel").style.setProperty("--cover", art); $("#hero-text").animate?.([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: "ease-out" }); }
+    $("#hero-kicker").textContent = [at.name, at.num && t("start.chapter_n", {n: at.num})].filter(Boolean).join(" \u00b7 ");
+    $("#hero-title").textContent = a.id ? at.short || "" : "";
+    $("#hero-hook").textContent = f.accroche || "";
+    $("#hero-facts").replaceChildren(...facts(a).map(x => el("span", { textContent: x })));
+  }
   // the party sitting at the table, set against what the chosen adventure advises
   const chosen = adventureList.find(x => x.id === sel.value) || {}, f = chosen.fiche || {}, party = characters.filter(c => device.seat.includes(c.id) || device.taken.includes(c.nom));
   const strangers = party.filter(c => (c.jeu || "") !== (chosen.jeu?.id || ""));          // a sheet made for another game than the adventure's
   if (strangers.length) { $("#party-note").classList.add("off"); return void ($("#party-note").textContent = t("games.wrong_sheets", {names: strangers.map(c => c.nom).join(", "), game: chosen.jeu?.nom || t("games.this_table")})); }
   const note = $("#party-note"), levels = party.map(c => +c.niveau || 1), lo = Math.min(...levels), hi = Math.max(...levels);
   note.classList.remove("off");
+  if (chosen.jeu) return void (note.textContent = "");          // another game counts no levels
   if (!party.length || !f.joueurs || !f.niveaux) return void (note.textContent = f.joueurs ? t("campaign.advice_disclaimer") : "");
   const who = (lo === hi ? tn("campaign.party_level", party.length, {level: lo}) : tn("campaign.party_levels", party.length, {lo, hi}));
   const few = party.length < f.joueurs[0], many = party.length > f.joueurs[1], low = lo < f.niveaux[0], high = hi > f.niveaux[1];

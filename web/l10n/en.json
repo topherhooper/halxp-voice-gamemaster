@@ -1210,5 +1210,9 @@
  "games.character": "Character",
  "games.failed": "This character could not be created.",
  "games.this_table": "the fifth edition",
- "games.wrong_sheets": "{names}: sheet made for another game than this adventure ({game})."
+ "games.wrong_sheets": "{names}: sheet made for another game than this adventure ({game}).",
+ "start.speaker": "Sound plays on this device",
+ "start.new_hero": "New hero",
+ "start.one_evening": "Told in one evening",
+ "start.chapter_n": "Chapter {n}"
 }

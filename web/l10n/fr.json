@@ -1223,5 +1223,9 @@
  "games.character": "Personnage",
  "games.failed": "Ce personnage n'a pas pu être créé.",
  "games.this_table": "la cinquième édition",
- "games.wrong_sheets": "{names} : fiche faite pour un autre jeu que cette aventure ({game})."
+ "games.wrong_sheets": "{names} : fiche faite pour un autre jeu que cette aventure ({game}).",
+ "start.speaker": "Le son sort de ce poste",
+ "start.new_hero": "Nouveau héros",
+ "start.one_evening": "En une soirée",
+ "start.chapter_n": "Chapitre {n}"
 }

@@ -6,6 +6,7 @@
 <title data-l10n="page.index.la_table">Maître du jeu vocal</title>
 <link rel="stylesheet" href="/static/fonts/fonts.css">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/start.css">
 <script src="/static/l10n.js"></script>
 </head>
 <body>
@@ -96,6 +97,7 @@
 <!-- Before the game: who sits here, which device has the speaker -->
 <div id="closing" class="panel" role="status" hidden><p></p></div>
 <section id="start-panel" class="panel">
+  <header id="start-hero" aria-live="polite"><div id="hero-art"></div><div id="hero-text"><span id="hero-kicker"></span><h2 id="hero-title"></h2><em id="hero-hook"></em><p id="hero-facts"></p></div></header>
   <h1 id="start-title" data-l10n="page.index.qui_s_assoit_a_la_table_ce_soir">Qui s'assoit à la table ce soir ?</h1>
   <p id="start-chars" class="muted"></p>
   <button type="button" id="start-sheets" data-l10n="page.index.creer_ou_modifier_les_personnages">Créer ou modifier les personnages</button>
@@ -104,7 +106,7 @@
     <div id="seat" class="seat"></div>
     <p class="muted small" data-l10n="page.index.cochez_le_personnage_joue_sur_cet_appare">Cochez le personnage joué sur cet appareil, ou les deux si deux joueurs partagent l'écran : eux seuls pourront y être joués et déplacés. Rien de coché : ce poste regarde la partie, sans déplacer de pion.</p>
   </fieldset>
-  <label class="check"><input type="checkbox" id="sound-on"> <span data-l10n="page.index.ce_poste_est_branche_a_l_enceinte_il_jou">Ce poste est branché à l'enceinte : il joue la voix du maître du jeu, la musique et les bruitages</span></label>
+  <label class="check" id="sound-box"><input type="checkbox" id="sound-on"> <span data-l10n="start.speaker">Le son sort de ce poste</span></label>
   <p id="sound-warn" class="warn small" hidden></p>
   <div class="row">
     <div class="field grow"><span id="campaign-label" data-l10n="page.index.quelle_partie">Quelle partie ?</span><select id="campaign" hidden></select>
